@@ -10,7 +10,7 @@ readme = "README.md"
 requires-python = ">=3.10"
 license = { file = "LICENSE" }
 authors = [{ name = "CyberSentinel" }]
-dependencies = ["packaging>=24"]
+dependencies = ["packaging>=24", "tomli>=2.0; python_version < '3.11'"]
 keywords = ["vulnerability-assessment", "dependency-audit", "cve", "cybersecurity"]
 classifiers = [
   "Development Status :: 3 - Alpha",
@@ -28,7 +28,6 @@ classifiers = [
 
 [project.optional-dependencies]
 dev = ["pytest>=8.0", "pytest-cov>=5.0", "ruff>=0.6", "build>=1.2"]
-py310 = ["tomli>=2.0; python_version < '3.11'"]
 
 [project.scripts]
 cs-vulncheck = "cybersentinel_vulncheck.cli:main"
