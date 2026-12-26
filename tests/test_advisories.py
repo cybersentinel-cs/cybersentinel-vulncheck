@@ -64,3 +64,21 @@ def test_reject_duplicate_advisory_ids(tmp_path):
 def test_missing_advisory_file_is_reported(tmp_path):
     with pytest.raises(AdvisoryError, match="Unable to read"):
         load_advisories(tmp_path / "missing.json")
+
+
+
+def test_reject_invalid_fixed_version(tmp_path):
+    path = tmp_path / "bad-fixed.json"
+    path.write_text(json.dumps({
+        "schema_version": 1,
+        "advisories": [{
+            "id": "CVE-2025-0002",
+            "package": "demo",
+            "affected": "<2",
+            "severity": "high",
+            "summary": "Bad remediation version",
+            "fixed_version": "not-a-version",
+        }],
+    }))
+    with pytest.raises(AdvisoryError, match="fixed_version"):
+        load_advisories(path)
