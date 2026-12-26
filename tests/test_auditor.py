@@ -34,7 +34,7 @@ def test_unpinned_dependency_is_reported_as_unresolved():
 
 def test_package_name_normalization_and_severity_sorting():
     dependencies = [
-        Dependency("Demo_Pkg", "1.0", "requirements.txt:1"),
+        Dependency("Demo.Pkg", "1.0", "requirements.txt:1"),
         Dependency("demo-pkg", "1.0", "requirements.txt:2"),
     ]
     advisories = [
