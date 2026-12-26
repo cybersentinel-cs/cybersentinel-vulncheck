@@ -3,6 +3,7 @@
 from collections import defaultdict
 
 from packaging.specifiers import InvalidSpecifier, SpecifierSet
+from packaging.utils import canonicalize_name
 from packaging.version import InvalidVersion, Version
 
 from cybersentinel_vulncheck.models import Advisory, AuditFinding, AuditReport, Dependency
@@ -17,7 +18,7 @@ def audit_dependencies(
     """Match exact pinned dependency versions against local advisory ranges."""
     by_package: dict[str, list[Advisory]] = defaultdict(list)
     for advisory in advisories:
-        by_package[advisory.package.casefold().replace("_", "-")].append(advisory)
+        by_package[canonicalize_name(advisory.package)].append(advisory)
 
     report = AuditReport(
         manifest=manifest_name,
@@ -25,7 +26,7 @@ def audit_dependencies(
         dependencies_checked=len(dependencies),
     )
     for dependency in dependencies:
-        package_key = dependency.name.casefold().replace("_", "-")
+        package_key = canonicalize_name(dependency.name)
         matches = by_package.get(package_key, [])
         if not matches:
             continue
