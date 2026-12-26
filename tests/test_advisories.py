@@ -82,3 +82,33 @@ def test_reject_invalid_fixed_version(tmp_path):
     }))
     with pytest.raises(AdvisoryError, match="fixed_version"):
         load_advisories(path)
+
+
+
+def test_reject_non_object_record_and_non_string_fixed_version(tmp_path):
+    path = tmp_path / "invalid.json"
+    path.write_text(json.dumps({"schema_version": 1, "advisories": ["not-an-object"]}))
+    with pytest.raises(AdvisoryError, match="objects"):
+        load_advisories(path)
+    path.write_text(json.dumps({
+        "schema_version": 1,
+        "advisories": [{
+            "id": "CVE-2025-0003",
+            "package": "demo",
+            "affected": "<2",
+            "severity": "high",
+            "summary": "Invalid fixed version type",
+            "fixed_version": 2,
+        }],
+    }))
+    with pytest.raises(AdvisoryError, match="fixed_version"):
+        load_advisories(path)
+
+
+def test_reject_oversized_advisory_database(tmp_path):
+    from cybersentinel_vulncheck.advisories import MAX_ADVISORY_BYTES
+
+    path = tmp_path / "large.json"
+    path.write_bytes(b" " * (MAX_ADVISORY_BYTES + 1))
+    with pytest.raises(AdvisoryError, match="5 MiB"):
+        load_advisories(path)
