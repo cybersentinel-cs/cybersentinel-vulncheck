@@ -44,3 +44,23 @@ def test_package_name_normalization_and_severity_sorting():
     report = audit_dependencies(dependencies, advisories, "requirements.txt", "local.json")
     assert report.findings[0].severity == "high"
     assert len(report.findings) == 4
+
+
+
+def test_unparseable_pinned_version_is_unresolved():
+    dependency = Dependency("demo", "not-a-version", "requirements.txt:1")
+    advisory = Advisory("CVE-2025-0002", "demo", "<2", "medium", "Example")
+    report = audit_dependencies(
+        [dependency], [advisory], "requirements.txt", "local.json"
+    )
+    assert report.findings == []
+    assert report.unresolved[0]["reason"] == "Pinned version could not be normalized."
+
+
+def test_invalid_advisory_specifier_is_ignored_for_direct_api_call():
+    dependency = Dependency("demo", "1.0", "requirements.txt:1")
+    advisory = Advisory("BAD-1", "demo", "not-a-specifier", "low", "Bad spec")
+    report = audit_dependencies(
+        [dependency], [advisory], "requirements.txt", "local.json"
+    )
+    assert report.findings == []
