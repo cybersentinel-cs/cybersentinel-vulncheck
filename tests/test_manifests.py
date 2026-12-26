@@ -7,7 +7,7 @@ def test_parse_pinned_requirements_and_skip_comments(tmp_path):
     path = tmp_path / "requirements.txt"
     path.write_text(
         "# pinned dependencies\n"
-        "requests==2.31.0\n"
+        "requests==2.31.0  # security pin\n"
         "urllib3==1.26.18\n"
         "pytest>=8.0\n"
         "-r dev-requirements.txt\n"
@@ -38,7 +38,7 @@ def test_parse_pyproject_project_and_optional_dependencies(tmp_path):
 
 def test_skip_environment_marker_that_does_not_apply(tmp_path):
     path = tmp_path / "requirements.txt"
-    path.write_text('windows-only==1.0; sys_platform == "win32"\n')
+    path.write_text('windows-only==1.0; sys_platform == "never"\n')
     assert load_dependencies(path) == []
 
 
