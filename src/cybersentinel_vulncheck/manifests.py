@@ -30,7 +30,7 @@ def _pinned_version(requirement: Requirement) -> str | None:
 
 
 def _parse_requirement(value: str, source: str) -> Dependency | None:
-    line = value.strip()
+    line = value.split(" #", 1)[0].strip()
     if not line or line.startswith("#") or line.startswith(("-", "--")):
         return None
     try:
