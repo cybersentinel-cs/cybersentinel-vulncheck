@@ -62,6 +62,8 @@ class AuditReport:
             "high": sum(item.severity == "high" for item in self.findings),
             "medium": sum(item.severity == "medium" for item in self.findings),
             "low": sum(item.severity == "low" for item in self.findings),
+            "info": sum(item.severity == "info" for item in self.findings),
+            "total_affected": len(self.findings),
             "unresolved": len(self.unresolved),
         }
 
