@@ -1,5 +1,7 @@
 import json
 
+import pytest
+
 from cybersentinel_vulncheck.cli import main
 
 
@@ -79,7 +81,6 @@ def test_cli_reports_output_write_error(monkeypatch, tmp_path, capsys):
 
 def test_cli_module_entrypoint(monkeypatch):
     import runpy
-    import pytest
 
     monkeypatch.setattr("cybersentinel_vulncheck.cli.main", lambda: 7)
     with pytest.raises(SystemExit) as exc_info:
