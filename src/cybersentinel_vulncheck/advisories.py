@@ -4,6 +4,7 @@ import json
 from pathlib import Path
 
 from packaging.specifiers import InvalidSpecifier, SpecifierSet
+from packaging.version import InvalidVersion, Version
 
 from cybersentinel_vulncheck.models import Advisory
 
@@ -46,7 +47,9 @@ def load_advisories(path_value: str | Path) -> list[Advisory]:
         if not all(isinstance(item, str) and item.strip() for item in (
             advisory_id, package, affected, severity, summary
         )):
-            raise AdvisoryError("Advisory id, package, affected, severity, and summary are required.")
+            raise AdvisoryError(
+                "Advisory id, package, affected, severity, and summary are required."
+            )
         if advisory_id in seen:
             raise AdvisoryError(f"Duplicate advisory id: {advisory_id}")
         if severity.lower() not in _ALLOWED_SEVERITIES:
@@ -56,8 +59,15 @@ def load_advisories(path_value: str | Path) -> list[Advisory]:
         except InvalidSpecifier as exc:
             raise AdvisoryError(f"Invalid affected-version specifier for {advisory_id}.") from exc
         fixed = record.get("fixed_version")
-        if fixed is not None and not isinstance(fixed, str):
-            raise AdvisoryError(f"Invalid fixed_version for {advisory_id}.")
+        if fixed is not None:
+            if not isinstance(fixed, str):
+                raise AdvisoryError(f"Invalid fixed_version for {advisory_id}.")
+            try:
+                Version(fixed)
+            except InvalidVersion as exc:
+                raise AdvisoryError(
+                    f"Invalid fixed_version for {advisory_id}."
+                ) from exc
         advisories.append(
             Advisory(
                 id=advisory_id,
