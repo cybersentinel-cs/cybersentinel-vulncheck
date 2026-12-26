@@ -20,7 +20,7 @@ python -m pip install .
 For development:
 
 ```bash
-python -m pip install -e ".[dev,py310]"
+python -m pip install -e ".[dev]"
 pytest
 ruff check .
 ```
