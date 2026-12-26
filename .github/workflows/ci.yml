@@ -1,0 +1,41 @@
+name: CyberSentinel VulnCheck CI
+run-name: VulnCheck quality checks
+
+on:
+  push:
+    branches:
+      - main
+  pull_request:
+    branches:
+      - main
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  quality:
+    name: Python compatibility checks
+    runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        python_version: ["3.10", "3.11", "3.12", "3.13"]
+    steps:
+      - name: Check out source
+        uses: actions/checkout@v4
+      - name: Set up Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: ${{ matrix.python_version }}
+      - name: Install package and development tools
+        run: |
+          python -m pip install --upgrade pip
+          python -m pip install -e ".[dev,py310]"
+      - name: Run Ruff
+        run: ruff check .
+      - name: Run tests with coverage
+        run: pytest --cov=cybersentinel_vulncheck --cov-report=term-missing --cov-fail-under=90
+      - name: Build distributions
+        if: matrix.python_version == '3.12'
+        run: python -m build
