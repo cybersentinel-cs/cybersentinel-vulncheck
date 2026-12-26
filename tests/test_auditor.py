@@ -1,0 +1,46 @@
+from cybersentinel_vulncheck.auditor import audit_dependencies
+from cybersentinel_vulncheck.models import Advisory, Dependency
+
+
+def test_match_affected_pinned_dependency():
+    dependencies = [Dependency("demo", "1.5.0", "requirements.txt:1")]
+    advisories = [
+        Advisory("CVE-2025-0001", "demo", ">=1.0,<2.0", "high", "Affected demo", "2.0")
+    ]
+    report = audit_dependencies(dependencies, advisories, "requirements.txt", "local.json")
+    assert len(report.findings) == 1
+    assert report.findings[0].advisory_id == "CVE-2025-0001"
+    assert report.summary["high"] == 1
+
+
+def test_non_affected_pinned_version_is_clean():
+    dependencies = [Dependency("demo", "2.1.0", "requirements.txt:1")]
+    advisories = [
+        Advisory("CVE-2025-0001", "demo", "<2.0", "high", "Affected demo", "2.0")
+    ]
+    report = audit_dependencies(dependencies, advisories, "requirements.txt", "local.json")
+    assert report.findings == []
+    assert report.unresolved == []
+
+
+def test_unpinned_dependency_is_reported_as_unresolved():
+    dependencies = [Dependency("demo", None, "requirements.txt:1")]
+    advisories = [
+        Advisory("CVE-2025-0001", "demo", "<2.0", "high", "Affected demo", "2.0")
+    ]
+    report = audit_dependencies(dependencies, advisories, "requirements.txt", "local.json")
+    assert report.unresolved[0]["advisory_id"] == "CVE-2025-0001"
+
+
+def test_package_name_normalization_and_severity_sorting():
+    dependencies = [
+        Dependency("Demo_Pkg", "1.0", "requirements.txt:1"),
+        Dependency("demo-pkg", "1.0", "requirements.txt:2"),
+    ]
+    advisories = [
+        Advisory("LOW-1", "demo-pkg", "<2", "low", "Low issue"),
+        Advisory("HIGH-1", "demo-pkg", "<2", "high", "High issue"),
+    ]
+    report = audit_dependencies(dependencies, advisories, "requirements.txt", "local.json")
+    assert report.findings[0].severity == "high"
+    assert len(report.findings) == 4
