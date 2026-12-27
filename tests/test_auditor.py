@@ -64,3 +64,20 @@ def test_invalid_advisory_specifier_is_ignored_for_direct_api_call():
         [dependency], [advisory], "requirements.txt", "local.json"
     )
     assert report.findings == []
+
+
+
+def test_audit_report_includes_advisory_provenance():
+    report = audit_dependencies(
+        [Dependency(name="demo", version="1.0", source="requirements.txt:1")],
+        [],
+        manifest_name="requirements.txt",
+        advisory_source="advisories.json",
+        advisory_provenance={
+            "source": "OSV",
+            "database_sha256": "a" * 64,
+            "metadata_provided": True,
+        },
+    )
+    assert report.to_dict()["advisory_provenance"]["source"] == "OSV"
+    assert report.to_dict()["advisory_provenance"]["database_sha256"] == "a" * 64
