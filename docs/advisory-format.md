@@ -5,7 +5,12 @@ VulnCheck consumes an operator-managed JSON file. It does not download or refres
 Top-level fields:
 
 - `schema_version`: integer, currently `1`.
+- `metadata`: optional provenance object. When present, `source` is required; `source_url` must use HTTPS; `retrieved_at` and `published_at` must be ISO-8601 timestamps with a timezone.
 - `advisories`: array of advisory objects.
+
+VulnCheck computes the SHA-256 digest of the exact local database bytes and includes it, the file name, source metadata, and advisory count in audit reports. Use `cs-vulncheck validate-advisories advisories.json` to validate the schema and inspect this provenance before auditing.
+
+Metadata is supplied by the operator and is not independently authenticated. VulnCheck does not download, refresh, or trust remote sources automatically.
 
 Each advisory requires:
 
@@ -21,6 +26,12 @@ Example:
 ```json
 {
   "schema_version": 1,
+  "metadata": {
+    "source": "OSV",
+    "source_url": "https://osv.dev/",
+    "retrieved_at": "2026-12-27T12:00:00Z",
+    "published_at": "2026-12-26T08:00:00Z"
+  },
   "advisories": [
     {
       "id": "CVE-2025-0001",
