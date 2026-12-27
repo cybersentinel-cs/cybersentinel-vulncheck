@@ -25,7 +25,10 @@ def audit_dependencies(
         manifest=manifest_name,
         advisory_source=advisory_source,
         dependencies_checked=len(dependencies),
-        advisory_provenance=advisory_provenance or {"file_name": advisory_source, "metadata_provided": False},
+        advisory_provenance=advisory_provenance or {
+            "file_name": advisory_source,
+            "metadata_provided": False,
+        },
     )
     for dependency in dependencies:
         package_key = canonicalize_name(dependency.name)
