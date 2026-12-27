@@ -5,6 +5,8 @@ All notable changes to CyberSentinel VulnCheck are documented here.
 ## [Unreleased]
 
 ### Added
+- Content-addressed local advisory cache with immutable SHA-256-named snapshots.
+- Cache verification command to detect modified or corrupted advisory snapshots.
 - Explicit advisory freshness policies for validation and dependency audits.
 - Stale-database detection based on timezone-aware retrieval timestamps.
 - Fail-closed audit behavior when a configured maximum advisory age is exceeded.
