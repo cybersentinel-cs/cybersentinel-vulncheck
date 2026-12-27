@@ -132,3 +132,49 @@ def load_advisories(path_value: str | Path) -> list[Advisory]:
     """Backward-compatible advisory record loader."""
     advisories, _ = load_advisory_database(path_value)
     return advisories
+
+
+
+def evaluate_advisory_freshness(
+    provenance: dict[str, object],
+    max_age_days: int | None = None,
+    now: datetime | None = None,
+) -> dict[str, object]:
+    """Evaluate advisory retrieval age without contacting external services."""
+    if max_age_days is not None and (
+        not isinstance(max_age_days, int) or isinstance(max_age_days, bool) or max_age_days < 0
+    ):
+        raise AdvisoryError("Maximum advisory age must be a non-negative number of days.")
+
+    retrieved_at = provenance.get("retrieved_at")
+    if not retrieved_at:
+        if max_age_days is not None:
+            raise AdvisoryError(
+                "Cannot enforce advisory freshness: metadata has no retrieved_at timestamp."
+            )
+        return {"status": "unknown", "age_days": None, "max_age_days": None}
+
+    try:
+        retrieved = datetime.fromisoformat(str(retrieved_at))
+    except ValueError as exc:
+        raise AdvisoryError("Advisory retrieved_at timestamp is invalid.") from exc
+    if retrieved.tzinfo is None or retrieved.utcoffset() is None:
+        raise AdvisoryError("Advisory retrieved_at timestamp must include a timezone.")
+
+    current = now or datetime.now(retrieved.tzinfo)
+    if current.tzinfo is None or current.utcoffset() is None:
+        raise AdvisoryError("Freshness comparison time must include a timezone.")
+    age_seconds = (current - retrieved).total_seconds()
+    if age_seconds < -300:
+        raise AdvisoryError("Advisory retrieved_at timestamp is in the future.")
+    age_days = round(max(age_seconds, 0) / 86400, 2)
+
+    if max_age_days is None:
+        status = "not_evaluated"
+    else:
+        status = "fresh" if age_days <= max_age_days else "stale"
+    return {
+        "status": status,
+        "age_days": age_days,
+        "max_age_days": max_age_days,
+    }
