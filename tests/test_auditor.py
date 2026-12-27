@@ -81,3 +81,15 @@ def test_audit_report_includes_advisory_provenance():
     )
     assert report.to_dict()["advisory_provenance"]["source"] == "OSV"
     assert report.to_dict()["advisory_provenance"]["database_sha256"] == "a" * 64
+
+
+def test_audit_report_uses_common_cybersentinel_envelope():
+    from cybersentinel_vulncheck.models import AuditReport
+
+    payload = AuditReport(
+        manifest="requirements.txt", advisory_source="local.json", dependencies_checked=0
+    ).to_dict()
+    assert payload["report_schema_version"] == "1.0"
+    assert payload["report_type"] == "dependency_audit"
+    assert payload["tool"] == "CyberSentinel VulnCheck"
+    assert payload["generated_at"]
