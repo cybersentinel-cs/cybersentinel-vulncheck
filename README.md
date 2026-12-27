@@ -8,6 +8,7 @@
 - Load a local JSON advisory database with optional source provenance.
 - Record the advisory database SHA-256 digest, source, source URL, retrieval timestamp, and publication timestamp in reports.
 - Validate advisory data and provenance before using it in an audit.
+- Evaluate advisory freshness against an explicit maximum age policy.
 - Match exact dependency versions against affected-version specifiers.
 - Report affected and unresolved dependencies with severity and remediation metadata.
 - Export structured JSON results.
@@ -34,14 +35,22 @@ cs-vulncheck audit requirements.txt --advisories advisories.json
 cs-vulncheck audit pyproject.toml --advisories advisories.json --output audit.json
 ```
 
-Validate a local advisory database before an audit:
+Require a recent advisory database before running an audit:
+
+```bash
+cs-vulncheck audit requirements.txt --advisories advisories.json --max-advisory-age-days 30
+```
+
+Validate a local advisory database and inspect its provenance:
 
 ```bash
 cs-vulncheck validate-advisories advisories.json
+cs-vulncheck validate-advisories advisories.json --max-age-days 30
 ```
 
-Advisory database format (provenance metadata is recommended):
+When a maximum age is supplied, the database must contain a timezone-aware `retrieved_at` timestamp. Validation returns exit code 1 for stale data. An audit refuses to proceed with stale data and returns an error. Without an age policy, freshness is reported as unknown or not evaluated; no network request is made.
 
+Advisory database format (provenance metadata is recommended):
 
 ```json
 {
@@ -71,6 +80,7 @@ The advisory file is an operator-provided data source. Keep it updated from trus
 
 - VulnCheck does not fetch advisories or query external services; all advisory data remains operator-supplied and local.
 - Provenance fields are operator assertions, not cryptographic proof that a source published the data.
+- Freshness checks only evaluate the operator-supplied retrieval timestamp; they do not independently verify when a source was updated.
 - Only exact pinned versions can be conclusively compared in this release.
 - Ranged, unpinned, direct-URL, and environment-dependent requirements may be reported as unresolved.
 - A clean result means no match was found in the supplied advisory data; it does not prove that a project is vulnerability-free.
