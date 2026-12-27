@@ -97,11 +97,17 @@ def verify_cached_advisory(path_value: str | Path) -> dict[str, object]:
         raise AdvisoryError("Cached advisory database must be a regular file.")
     if not _DIGEST_NAME.fullmatch(path.name):
         raise AdvisoryError("Cached advisory filename must be a SHA-256 digest with .json suffix.")
-    advisories, provenance = load_advisory_database(path)
     expected = path.stem
-    actual = provenance["database_sha256"]
+    try:
+        raw = path.read_bytes()
+    except OSError as exc:
+        raise AdvisoryError(f"Unable to read cached advisory database: {exc}") from exc
+    actual = hashlib.sha256(raw).hexdigest()
     if actual != expected:
         raise AdvisoryError("Cached advisory database digest does not match its filename.")
+    advisories, provenance = load_advisory_database(path)
+    if provenance["database_sha256"] != actual:
+        raise AdvisoryError("Cached advisory database changed during verification.")
     return {
         "status": "verified",
         "sha256": actual,
