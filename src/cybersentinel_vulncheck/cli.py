@@ -62,11 +62,11 @@ def main() -> int:
     try:
         if args.command == "cache-advisories":
             result = cache_advisory_database(args.database, args.cache_dir)
-            sys.stdout.write(json.dumps(result, indent=2, ensure_ascii=False) + "\\n")
+            sys.stdout.write(json.dumps(result, indent=2, ensure_ascii=False) + "\n")
             return 0
         if args.command == "verify-cache":
             result = verify_cached_advisory(args.database)
-            sys.stdout.write(json.dumps(result, indent=2, ensure_ascii=False) + "\\n")
+            sys.stdout.write(json.dumps(result, indent=2, ensure_ascii=False) + "\n")
             return 0
         if args.command == "validate-advisories":
             _, provenance = load_advisory_database(args.database)
