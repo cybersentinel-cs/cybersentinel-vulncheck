@@ -159,3 +159,51 @@ def test_reject_invalid_advisory_provenance(tmp_path, metadata):
     path.write_text(json.dumps({"schema_version": 1, "metadata": metadata, "advisories": []}))
     with pytest.raises(AdvisoryError):
         load_advisory_database(path)
+
+from datetime import datetime, timezone
+
+from cybersentinel_vulncheck.advisories import evaluate_advisory_freshness
+
+
+def test_freshness_is_evaluated_against_retrieval_timestamp():
+    provenance = {"retrieved_at": "2026-12-25T12:00:00+00:00"}
+    result = evaluate_advisory_freshness(
+        provenance,
+        max_age_days=3,
+        now=datetime(2026, 12, 27, 12, 0, tzinfo=timezone.utc),
+    )
+    assert result == {"status": "fresh", "age_days": 2.0, "max_age_days": 3}
+
+
+def test_stale_advisory_database_is_identified():
+    provenance = {"retrieved_at": "2026-11-01T00:00:00+00:00"}
+    result = evaluate_advisory_freshness(
+        provenance,
+        max_age_days=30,
+        now=datetime(2026, 12, 27, tzinfo=timezone.utc),
+    )
+    assert result["status"] == "stale"
+
+
+def test_missing_retrieval_timestamp_is_unknown_without_policy():
+    assert evaluate_advisory_freshness({})["status"] == "unknown"
+
+
+@pytest.mark.parametrize("max_age", [-1, True])
+def test_invalid_freshness_policy_is_rejected(max_age):
+    with pytest.raises(AdvisoryError, match="non-negative"):
+        evaluate_advisory_freshness({}, max_age_days=max_age)
+
+
+def test_freshness_policy_requires_retrieval_timestamp():
+    with pytest.raises(AdvisoryError, match="no retrieved_at"):
+        evaluate_advisory_freshness({}, max_age_days=30)
+
+
+def test_future_retrieval_timestamp_is_rejected():
+    provenance = {"retrieved_at": "2026-12-28T00:00:00+00:00"}
+    with pytest.raises(AdvisoryError, match="future"):
+        evaluate_advisory_freshness(
+            provenance,
+            now=datetime(2026, 12, 27, tzinfo=timezone.utc),
+        )
