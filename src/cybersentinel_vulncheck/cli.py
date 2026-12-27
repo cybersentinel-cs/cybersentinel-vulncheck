@@ -8,6 +8,7 @@ from pathlib import Path
 from cybersentinel_vulncheck import __version__
 from cybersentinel_vulncheck.advisories import (
     AdvisoryError,
+    evaluate_advisory_freshness,
     load_advisory_database,
 )
 from cybersentinel_vulncheck.auditor import audit_dependencies
@@ -25,11 +26,21 @@ def build_parser() -> argparse.ArgumentParser:
     audit.add_argument("manifest", type=Path, help="requirements.txt or pyproject.toml.")
     audit.add_argument("--advisories", type=Path, required=True, help="Local advisory JSON file.")
     audit.add_argument("--output", type=Path, help="Write JSON report to this path.")
+    audit.add_argument(
+        "--max-advisory-age-days",
+        type=int,
+        help="Refuse the audit if the advisory database is older than this many days.",
+    )
 
     validate = commands.add_parser(
         "validate-advisories", help="Validate a local advisory database and show its provenance."
     )
     validate.add_argument("database", type=Path, help="Local advisory JSON file.")
+    validate.add_argument(
+        "--max-age-days",
+        type=int,
+        help="Mark the database stale when its retrieval age exceeds this many days.",
+    )
     return parser
 
 
@@ -39,14 +50,27 @@ def main() -> int:
     try:
         if args.command == "validate-advisories":
             _, provenance = load_advisory_database(args.database)
+            freshness = evaluate_advisory_freshness(provenance, args.max_age_days)
+            provenance["freshness"] = freshness
+            status = "stale" if freshness["status"] == "stale" else "valid"
             sys.stdout.write(json.dumps({
-                "status": "valid",
+                "status": status,
                 "provenance": provenance,
             }, indent=2, ensure_ascii=False) + "\n")
-            return 0
+            return 1 if status == "stale" else 0
 
         dependencies = load_dependencies(args.manifest)
         advisories, provenance = load_advisory_database(args.advisories)
+        freshness = evaluate_advisory_freshness(
+            provenance, args.max_advisory_age_days
+        )
+        if freshness["status"] == "stale":
+            raise AdvisoryError(
+                "Advisory database is stale: "
+                f"{freshness['age_days']} days old; maximum is "
+                f"{freshness['max_age_days']} days."
+            )
+        provenance["freshness"] = freshness
         report = audit_dependencies(
             dependencies,
             advisories,
