@@ -52,6 +52,8 @@ def cache_advisory_database(
     advisories, provenance = load_advisory_database(source)
     raw = source.read_bytes()
     digest = hashlib.sha256(raw).hexdigest()
+    if provenance["database_sha256"] != digest:
+        raise AdvisoryError("Advisory source changed while being cached.")
 
     directory = Path(cache_dir)
     if directory.is_symlink():
@@ -66,12 +68,14 @@ def cache_advisory_database(
         _write_exclusive(destination, raw)
         cache_status = "created"
     except FileExistsError:
+        if destination.is_symlink():
+            raise AdvisoryError("Existing cache entry must not be a symbolic link.") from None
         try:
             cached = destination.read_bytes()
         except OSError as exc:
             raise AdvisoryError(f"Unable to read existing cache entry: {exc}") from exc
         if hashlib.sha256(cached).hexdigest() != digest or cached != raw:
-            raise AdvisoryError("Existing content-addressed cache entry failed integrity check.")
+            raise AdvisoryError("Existing content-addressed cache entry failed integrity check.") from None
         cache_status = "already_present"
 
     return {
