@@ -112,3 +112,50 @@ def test_reject_oversized_advisory_database(tmp_path):
     path.write_bytes(b" " * (MAX_ADVISORY_BYTES + 1))
     with pytest.raises(AdvisoryError, match="5 MiB"):
         load_advisories(path)
+
+
+
+def test_load_database_records_provenance_and_digest(tmp_path):
+    import hashlib
+
+    from cybersentinel_vulncheck.advisories import load_advisory_database
+
+    payload = {
+        "schema_version": 1,
+        "metadata": {
+            "source": "OSV",
+            "source_url": "https://osv-vulnerabilities.storage.googleapis.com/PyPI/all.zip",
+            "retrieved_at": "2026-12-27T12:00:00Z",
+            "published_at": "2026-12-26T08:00:00+00:00",
+        },
+        "advisories": [],
+    }
+    raw = json.dumps(payload).encode()
+    path = tmp_path / "osv.json"
+    path.write_bytes(raw)
+    records, provenance = load_advisory_database(path)
+    assert records == []
+    assert provenance["source"] == "OSV"
+    assert provenance["retrieved_at"] == "2026-12-27T12:00:00+00:00"
+    assert provenance["database_sha256"] == hashlib.sha256(raw).hexdigest()
+    assert provenance["advisory_count"] == 0
+    assert provenance["metadata_provided"] is True
+
+
+@pytest.mark.parametrize(
+    "metadata",
+    [
+        "not-an-object",
+        {"source": ""},
+        {"source": "NVD", "retrieved_at": "yesterday"},
+        {"source": "NVD", "retrieved_at": "2026-12-27T12:00:00"},
+        {"source": "NVD", "source_url": "http://example.com"},
+    ],
+)
+def test_reject_invalid_advisory_provenance(tmp_path, metadata):
+    from cybersentinel_vulncheck.advisories import load_advisory_database
+
+    path = tmp_path / "bad-metadata.json"
+    path.write_text(json.dumps({"schema_version": 1, "metadata": metadata, "advisories": []}))
+    with pytest.raises(AdvisoryError):
+        load_advisory_database(path)
