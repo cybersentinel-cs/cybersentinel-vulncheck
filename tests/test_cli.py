@@ -107,3 +107,40 @@ def test_cli_validates_advisory_database_and_reports_digest(monkeypatch, tmp_pat
     assert result["status"] == "valid"
     assert result["provenance"]["source"] == "NVD"
     assert len(result["provenance"]["database_sha256"]) == 64
+
+
+def test_cli_marks_stale_advisory_database(monkeypatch, tmp_path, capsys):
+    database = tmp_path / "old.json"
+    database.write_text(json.dumps({
+        "schema_version": 1,
+        "metadata": {"source": "OSV", "retrieved_at": "2020-01-01T00:00:00Z"},
+        "advisories": [],
+    }))
+    monkeypatch.setattr(
+        "sys.argv",
+        ["cs-vulncheck", "validate-advisories", str(database), "--max-age-days", "30"],
+    )
+    assert main() == 1
+    result = json.loads(capsys.readouterr().out)
+    assert result["status"] == "stale"
+    assert result["provenance"]["freshness"]["status"] == "stale"
+
+
+def test_cli_refuses_audit_with_stale_advisories(monkeypatch, tmp_path, capsys):
+    manifest = tmp_path / "requirements.txt"
+    manifest.write_text("demo==1.0\n")
+    database = tmp_path / "old.json"
+    database.write_text(json.dumps({
+        "schema_version": 1,
+        "metadata": {"source": "OSV", "retrieved_at": "2020-01-01T00:00:00Z"},
+        "advisories": [],
+    }))
+    monkeypatch.setattr(
+        "sys.argv",
+        [
+            "cs-vulncheck", "audit", str(manifest), "--advisories", str(database),
+            "--max-advisory-age-days", "30",
+        ],
+    )
+    assert main() == 2
+    assert "stale" in capsys.readouterr().err
