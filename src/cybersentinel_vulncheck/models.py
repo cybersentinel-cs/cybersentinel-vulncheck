@@ -49,6 +49,7 @@ class AuditReport:
     dependencies_checked: int
     findings: list[AuditFinding] = field(default_factory=list)
     unresolved: list[dict] = field(default_factory=list)
+    advisory_provenance: dict = field(default_factory=dict)
     generated_at: str = field(
         default_factory=lambda: datetime.now(timezone.utc).isoformat()
     )
