@@ -5,6 +5,9 @@ All notable changes to CyberSentinel VulnCheck are documented here.
 ## [Unreleased]
 
 ### Added
+- Explicit advisory freshness policies for validation and dependency audits.
+- Stale-database detection based on timezone-aware retrieval timestamps.
+- Fail-closed audit behavior when a configured maximum advisory age is exceeded.
 - Advisory database provenance metadata with source, HTTPS source URL, retrieval/publication timestamps, and exact-file SHA-256 digest.
 - Advisory database validation command and provenance fields in audit reports.
 - Validation for timezone-aware ISO-8601 provenance timestamps.
