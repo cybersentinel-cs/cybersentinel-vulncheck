@@ -70,5 +70,7 @@ class AuditReport:
 
     def to_dict(self) -> dict:
         payload = asdict(self)
+        payload["report_schema_version"] = "1.0"
+        payload["report_type"] = "dependency_audit"
         payload["summary"] = self.summary
         return payload
