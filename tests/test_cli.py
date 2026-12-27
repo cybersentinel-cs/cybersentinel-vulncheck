@@ -185,7 +185,9 @@ def test_cli_rejects_tampered_advisory_cache(monkeypatch, tmp_path, capsys):
     )
     assert main() == 0
     cached = json.loads(capsys.readouterr().out)
-    Path(cached["cache_path"]).write_text("{}", encoding="utf-8")
+    Path(cached["cache_path"]).write_text(
+        json.dumps({"schema_version": 1, "advisories": []}), encoding="utf-8"
+    )
     monkeypatch.setattr(
         "sys.argv", ["cs-vulncheck", "verify-cache", cached["cache_path"]]
     )
