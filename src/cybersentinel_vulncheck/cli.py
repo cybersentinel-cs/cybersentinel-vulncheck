@@ -12,6 +12,7 @@ from cybersentinel_vulncheck.advisories import (
     load_advisory_database,
 )
 from cybersentinel_vulncheck.auditor import audit_dependencies
+from cybersentinel_vulncheck.cache import cache_advisory_database, verify_cached_advisory
 from cybersentinel_vulncheck.manifests import ManifestError, load_dependencies
 
 
@@ -41,6 +42,17 @@ def build_parser() -> argparse.ArgumentParser:
         type=int,
         help="Mark the database stale when its retrieval age exceeds this many days.",
     )
+
+    cache = commands.add_parser(
+        "cache-advisories", help="Validate and store an immutable local advisory snapshot."
+    )
+    cache.add_argument("database", type=Path, help="Local advisory JSON file.")
+    cache.add_argument("--cache-dir", type=Path, required=True, help="Local cache directory.")
+
+    verify_cache = commands.add_parser(
+        "verify-cache", help="Verify a content-addressed advisory cache entry."
+    )
+    verify_cache.add_argument("database", type=Path, help="Cached SHA-256-named JSON file.")
     return parser
 
 
@@ -48,6 +60,14 @@ def main() -> int:
     parser = build_parser()
     args = parser.parse_args()
     try:
+        if args.command == "cache-advisories":
+            result = cache_advisory_database(args.database, args.cache_dir)
+            sys.stdout.write(json.dumps(result, indent=2, ensure_ascii=False) + "\\n")
+            return 0
+        if args.command == "verify-cache":
+            result = verify_cached_advisory(args.database)
+            sys.stdout.write(json.dumps(result, indent=2, ensure_ascii=False) + "\\n")
+            return 0
         if args.command == "validate-advisories":
             _, provenance = load_advisory_database(args.database)
             freshness = evaluate_advisory_freshness(provenance, args.max_age_days)
