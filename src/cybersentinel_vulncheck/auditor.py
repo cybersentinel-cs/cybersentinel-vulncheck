@@ -14,6 +14,7 @@ def audit_dependencies(
     advisories: list[Advisory],
     manifest_name: str,
     advisory_source: str,
+    advisory_provenance: dict | None = None,
 ) -> AuditReport:
     """Match exact pinned dependency versions against local advisory ranges."""
     by_package: dict[str, list[Advisory]] = defaultdict(list)
@@ -24,6 +25,7 @@ def audit_dependencies(
         manifest=manifest_name,
         advisory_source=advisory_source,
         dependencies_checked=len(dependencies),
+        advisory_provenance=advisory_provenance or {"file_name": advisory_source, "metadata_provided": False},
     )
     for dependency in dependencies:
         package_key = canonicalize_name(dependency.name)
