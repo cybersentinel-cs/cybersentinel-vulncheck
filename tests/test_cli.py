@@ -86,3 +86,24 @@ def test_cli_module_entrypoint(monkeypatch):
     with pytest.raises(SystemExit) as exc_info:
         runpy.run_module("cybersentinel_vulncheck.__main__", run_name="__main__")
     assert exc_info.value.code == 7
+
+
+
+def test_cli_validates_advisory_database_and_reports_digest(monkeypatch, tmp_path, capsys):
+    database = tmp_path / "advisories.json"
+    database.write_text(json.dumps({
+        "schema_version": 1,
+        "metadata": {
+            "source": "NVD",
+            "retrieved_at": "2026-12-27T12:00:00Z",
+        },
+        "advisories": [],
+    }))
+    monkeypatch.setattr(
+        "sys.argv", ["cs-vulncheck", "validate-advisories", str(database)]
+    )
+    assert main() == 0
+    result = json.loads(capsys.readouterr().out)
+    assert result["status"] == "valid"
+    assert result["provenance"]["source"] == "NVD"
+    assert len(result["provenance"]["database_sha256"]) == 64
