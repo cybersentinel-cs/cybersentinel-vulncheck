@@ -1,8 +1,13 @@
 import json
+from datetime import datetime, timezone
 
 import pytest
 
-from cybersentinel_vulncheck.advisories import AdvisoryError, load_advisories
+from cybersentinel_vulncheck.advisories import (
+    AdvisoryError,
+    evaluate_advisory_freshness,
+    load_advisories,
+)
 
 
 def test_load_valid_advisory_database(tmp_path):
@@ -159,10 +164,6 @@ def test_reject_invalid_advisory_provenance(tmp_path, metadata):
     path.write_text(json.dumps({"schema_version": 1, "metadata": metadata, "advisories": []}))
     with pytest.raises(AdvisoryError):
         load_advisory_database(path)
-
-from datetime import datetime, timezone
-
-from cybersentinel_vulncheck.advisories import evaluate_advisory_freshness
 
 
 def test_freshness_is_evaluated_against_retrieval_timestamp():
