@@ -41,6 +41,16 @@ Require a recent advisory database before running an audit:
 cs-vulncheck audit requirements.txt --advisories advisories.json --max-advisory-age-days 30
 ```
 
+Create an immutable, content-addressed local snapshot of a validated advisory database:
+
+```bash
+cs-vulncheck cache-advisories advisories.json --cache-dir ./advisory-cache
+cs-vulncheck verify-cache ./advisory-cache/<sha256>.json
+cs-vulncheck audit requirements.txt --advisories ./advisory-cache/<sha256>.json
+```
+
+The cache filename is the SHA-256 digest of the exact database bytes. Repeated imports of identical bytes reuse the same entry; changed databases create a separate snapshot. Verification checks that the content still matches its digest-named file. Cache creation is local and never downloads or refreshes data.
+
 Validate a local advisory database and inspect its provenance:
 
 ```bash
