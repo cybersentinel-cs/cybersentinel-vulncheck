@@ -1,7 +1,10 @@
-"""Validation for operator-supplied local advisory databases."""
+"""Validation and provenance extraction for operator-supplied advisory databases."""
 
+import hashlib
 import json
+from datetime import datetime
 from pathlib import Path
+from urllib.parse import urlsplit
 
 from packaging.specifiers import InvalidSpecifier, SpecifierSet
 from packaging.version import InvalidVersion, Version
@@ -16,13 +19,30 @@ class AdvisoryError(ValueError):
     """Raised when an advisory database is invalid."""
 
 
-def load_advisories(path_value: str | Path) -> list[Advisory]:
-    """Load and validate a bounded JSON advisory database."""
+def _parse_timestamp(value: object, field: str) -> str | None:
+    if value is None:
+        return None
+    if not isinstance(value, str) or not value.strip():
+        raise AdvisoryError(f"Advisory metadata {field} must be an ISO-8601 timestamp.")
+    try:
+        parsed = datetime.fromisoformat(value.replace("Z", "+00:00"))
+    except ValueError as exc:
+        raise AdvisoryError(f"Invalid advisory metadata timestamp: {field}.") from exc
+    if parsed.tzinfo is None or parsed.utcoffset() is None:
+        raise AdvisoryError(f"Advisory metadata {field} must include a timezone.")
+    return parsed.isoformat()
+
+
+def load_advisory_database(
+    path_value: str | Path,
+) -> tuple[list[Advisory], dict[str, object]]:
+    """Load advisory records and return verifiable local-source provenance."""
     path = Path(path_value)
     try:
         if path.stat().st_size > MAX_ADVISORY_BYTES:
             raise AdvisoryError("Advisory database exceeds the 5 MiB size limit.")
-        payload = json.loads(path.read_text(encoding="utf-8"))
+        raw = path.read_bytes()
+        payload = json.loads(raw.decode("utf-8"))
     except AdvisoryError:
         raise
     except (OSError, UnicodeError, json.JSONDecodeError) as exc:
@@ -33,6 +53,32 @@ def load_advisories(path_value: str | Path) -> list[Advisory]:
     records = payload.get("advisories")
     if not isinstance(records, list):
         raise AdvisoryError("Advisories must be a list.")
+
+    metadata = payload.get("metadata")
+    if metadata is None:
+        metadata = {}
+    if not isinstance(metadata, dict):
+        raise AdvisoryError("Advisory metadata must be an object.")
+    source = metadata.get("source", "unspecified")
+    if not isinstance(source, str) or not source.strip():
+        raise AdvisoryError("Advisory metadata source must be a non-empty string.")
+    source_url = metadata.get("source_url")
+    if source_url is not None:
+        parsed_url = urlsplit(source_url) if isinstance(source_url, str) else None
+        if not parsed_url or parsed_url.scheme != "https" or not parsed_url.netloc:
+            raise AdvisoryError("Advisory metadata source_url must be an HTTPS URL.")
+    retrieved_at = _parse_timestamp(metadata.get("retrieved_at"), "retrieved_at")
+    published_at = _parse_timestamp(metadata.get("published_at"), "published_at")
+    provenance: dict[str, object] = {
+        "source": source,
+        "source_url": source_url,
+        "retrieved_at": retrieved_at,
+        "published_at": published_at,
+        "metadata_provided": bool(metadata),
+        "database_sha256": hashlib.sha256(raw).hexdigest(),
+        "advisory_count": len(records),
+        "file_name": path.name,
+    }
 
     advisories: list[Advisory] = []
     seen: set[str] = set()
@@ -79,4 +125,10 @@ def load_advisories(path_value: str | Path) -> list[Advisory]:
             )
         )
         seen.add(advisory_id)
+    return advisories, provenance
+
+
+def load_advisories(path_value: str | Path) -> list[Advisory]:
+    """Backward-compatible advisory record loader."""
+    advisories, _ = load_advisory_database(path_value)
     return advisories
