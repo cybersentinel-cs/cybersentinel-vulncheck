@@ -1,4 +1,5 @@
 import json
+from pathlib import Path
 
 import pytest
 
@@ -144,3 +145,49 @@ def test_cli_refuses_audit_with_stale_advisories(monkeypatch, tmp_path, capsys):
     )
     assert main() == 2
     assert "stale" in capsys.readouterr().err
+
+
+
+def test_cli_caches_and_verifies_advisory_snapshot(monkeypatch, tmp_path, capsys):
+    database = tmp_path / "advisories.json"
+    database.write_text(json.dumps({
+        "schema_version": 1,
+        "metadata": {
+            "source": "OSV",
+            "retrieved_at": "2026-12-27T12:00:00Z",
+        },
+        "advisories": [],
+    }))
+    cache_dir = tmp_path / "cache"
+    monkeypatch.setattr(
+        "sys.argv",
+        ["cs-vulncheck", "cache-advisories", str(database), "--cache-dir", str(cache_dir)],
+    )
+    assert main() == 0
+    cached = json.loads(capsys.readouterr().out)
+    assert cached["status"] == "created"
+
+    monkeypatch.setattr(
+        "sys.argv", ["cs-vulncheck", "verify-cache", cached["cache_path"]]
+    )
+    assert main() == 0
+    verified = json.loads(capsys.readouterr().out)
+    assert verified["status"] == "verified"
+
+
+def test_cli_rejects_tampered_advisory_cache(monkeypatch, tmp_path, capsys):
+    database = tmp_path / "advisories.json"
+    database.write_text(json.dumps({"schema_version": 1, "advisories": []}))
+    cache_dir = tmp_path / "cache"
+    monkeypatch.setattr(
+        "sys.argv",
+        ["cs-vulncheck", "cache-advisories", str(database), "--cache-dir", str(cache_dir)],
+    )
+    assert main() == 0
+    cached = json.loads(capsys.readouterr().out)
+    Path(cached["cache_path"]).write_text("{}", encoding="utf-8")
+    monkeypatch.setattr(
+        "sys.argv", ["cs-vulncheck", "verify-cache", cached["cache_path"]]
+    )
+    assert main() == 2
+    assert "digest" in capsys.readouterr().err
