@@ -75,7 +75,9 @@ def cache_advisory_database(
         except OSError as exc:
             raise AdvisoryError(f"Unable to read existing cache entry: {exc}") from exc
         if hashlib.sha256(cached).hexdigest() != digest or cached != raw:
-            raise AdvisoryError("Existing content-addressed cache entry failed integrity check.") from None
+            raise AdvisoryError(
+                "Existing content-addressed cache entry failed integrity check."
+            ) from None
         cache_status = "already_present"
 
     return {
