@@ -11,7 +11,7 @@
 - Evaluate advisory freshness against an explicit maximum age policy.
 - Match exact dependency versions against affected-version specifiers.
 - Report affected and unresolved dependencies with severity and remediation metadata.
-- Export structured JSON results.
+- Export structured JSON results, with an optional normalized CyberSentinel Integration Report v1.0 alongside the native audit report.
 - Operate offline without uploading project manifests or contacting external services.
 
 ## Installation
@@ -33,6 +33,7 @@ ruff check .
 ```bash
 cs-vulncheck audit requirements.txt --advisories advisories.json
 cs-vulncheck audit pyproject.toml --advisories advisories.json --output audit.json
+cs-vulncheck audit requirements.txt --advisories advisories.json --output native-audit.json --integration-output case-audit.json --case-id CASE-2026-001
 ```
 
 Require a recent advisory database before running an audit:
@@ -84,7 +85,7 @@ Advisory database format (provenance metadata is recommended):
 }
 ```
 
-The advisory file is an operator-provided data source. Keep it updated from trusted sources such as vendor advisories and official vulnerability databases.
+The advisory file is an operator-provided data source. Keep it updated from trusted sources such as vendor advisories and official vulnerability databases. Use `--integration-output` to export normalized advisory matches and unresolved dependency observations; `--case-id` associates the export with an analyst-assigned case. The native report remains unchanged. Advisory database SHA-256 provenance is retained on its source artifact reference.
 
 ## Important limitations
 
