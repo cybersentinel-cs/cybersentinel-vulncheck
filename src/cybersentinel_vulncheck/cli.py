@@ -13,8 +13,8 @@ from cybersentinel_vulncheck.advisories import (
 )
 from cybersentinel_vulncheck.auditor import audit_dependencies
 from cybersentinel_vulncheck.cache import cache_advisory_database, verify_cached_advisory
-from cybersentinel_vulncheck.manifests import ManifestError, load_dependencies
 from cybersentinel_vulncheck.integration import to_integration_report
+from cybersentinel_vulncheck.manifests import ManifestError, load_dependencies
 
 
 def build_parser() -> argparse.ArgumentParser:
@@ -118,7 +118,8 @@ def main() -> int:
         print(f"Error: {exc}", file=sys.stderr)
         return 2
 
-    rendered = json.dumps(report.to_dict(), indent=2, ensure_ascii=False) + "\n"
+    native_payload = report.to_dict()
+    rendered = json.dumps(native_payload, indent=2, ensure_ascii=False) + "\n"
     if args.output:
         try:
             args.output.write_text(rendered, encoding="utf-8")
@@ -132,7 +133,7 @@ def main() -> int:
         integration_payload = to_integration_report(native_payload, case_id=args.case_id)
         try:
             args.integration_output.write_text(
-                json.dumps(integration_payload, indent=2, ensure_ascii=False) + "\\n",
+                json.dumps(integration_payload, indent=2, ensure_ascii=False) + "\n",
                 encoding="utf-8",
             )
         except OSError as exc:
