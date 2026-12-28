@@ -5,6 +5,8 @@ All notable changes to CyberSentinel VulnCheck are documented here.
 ## [Unreleased]
 
 ### Added
+- Opt-in CyberSentinel Integration Report v1.0 export for confirmed advisory matches and unresolved dependencies.
+- Optional analyst-assigned case ID and source artifact provenance in integration exports.
 - Content-addressed local advisory cache with immutable SHA-256-named snapshots.
 - Cache verification command to detect modified or corrupted advisory snapshots.
 - Explicit advisory freshness policies for validation and dependency audits.
