@@ -191,3 +191,81 @@ def test_cli_rejects_tampered_advisory_cache(monkeypatch, tmp_path, capsys):
     )
     assert main() == 2
     assert "digest" in capsys.readouterr().err
+
+
+
+def test_cli_writes_opt_in_integration_report_and_preserves_native_report(
+    monkeypatch, tmp_path
+):
+    manifest = tmp_path / "requirements.txt"
+    manifest.write_text("demo==1.5.0\n", encoding="utf-8")
+    advisories = tmp_path / "advisories.json"
+    advisories.write_text(json.dumps({
+        "schema_version": 1,
+        "metadata": {
+            "source": "OSV",
+            "retrieved_at": "2026-12-27T12:00:00Z",
+        },
+        "advisories": [{
+            "id": "CVE-2025-0001",
+            "package": "demo",
+            "affected": "<2",
+            "severity": "high",
+            "summary": "Example vulnerability",
+            "fixed_version": "2",
+        }],
+    }), encoding="utf-8")
+    native_output = tmp_path / "native.json"
+    integration_output = tmp_path / "integration.json"
+    monkeypatch.setattr(
+        "sys.argv",
+        [
+            "cs-vulncheck", "audit", str(manifest), "--advisories", str(advisories),
+            "--output", str(native_output), "--integration-output", str(integration_output),
+            "--case-id", "CASE-VULN-001",
+        ],
+    )
+    assert main() == 1
+    native = json.loads(native_output.read_text(encoding="utf-8"))
+    normalized = json.loads(integration_output.read_text(encoding="utf-8"))
+    assert native["report_schema_version"] == "1.0"
+    assert "schema_version" not in native
+    assert normalized["schema_version"] == "1.0"
+    assert normalized["report_type"] == "dependency_audit"
+    assert normalized["case_id"] == "CASE-VULN-001"
+    assert normalized["findings"][0]["rule_id"] == "vulncheck.advisory_match"
+    assert normalized["findings"][0]["severity"] == "high"
+    assert normalized["findings"][0]["advisory_id"] == "CVE-2025-0001"
+    assert normalized["artifacts"][1]["sha256"] == native["advisory_provenance"]["database_sha256"]
+
+
+def test_cli_requires_integration_output_for_case_id(monkeypatch, tmp_path):
+    manifest = tmp_path / "requirements.txt"
+    manifest.write_text("demo==1.0\n")
+    advisories = tmp_path / "advisories.json"
+    advisories.write_text(json.dumps({"schema_version": 1, "advisories": []}))
+    monkeypatch.setattr(
+        "sys.argv",
+        ["cs-vulncheck", "audit", str(manifest), "--advisories", str(advisories),
+         "--case-id", "CASE-001"],
+    )
+    with pytest.raises(SystemExit) as exc_info:
+        main()
+    assert exc_info.value.code == 2
+
+
+def test_cli_rejects_integration_output_overwriting_advisory_database(monkeypatch, tmp_path):
+    manifest = tmp_path / "requirements.txt"
+    manifest.write_text("demo==1.0\n")
+    advisories = tmp_path / "advisories.json"
+    advisories.write_text(json.dumps({"schema_version": 1, "advisories": []}))
+    monkeypatch.setattr(
+        "sys.argv",
+        [
+            "cs-vulncheck", "audit", str(manifest), "--advisories", str(advisories),
+            "--integration-output", str(advisories),
+        ],
+    )
+    with pytest.raises(SystemExit) as exc_info:
+        main()
+    assert exc_info.value.code == 2
