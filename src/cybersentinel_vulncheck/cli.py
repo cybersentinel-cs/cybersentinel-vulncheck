@@ -14,6 +14,7 @@ from cybersentinel_vulncheck.advisories import (
 from cybersentinel_vulncheck.auditor import audit_dependencies
 from cybersentinel_vulncheck.cache import cache_advisory_database, verify_cached_advisory
 from cybersentinel_vulncheck.manifests import ManifestError, load_dependencies
+from cybersentinel_vulncheck.integration import to_integration_report
 
 
 def build_parser() -> argparse.ArgumentParser:
@@ -27,6 +28,13 @@ def build_parser() -> argparse.ArgumentParser:
     audit.add_argument("manifest", type=Path, help="requirements.txt or pyproject.toml.")
     audit.add_argument("--advisories", type=Path, required=True, help="Local advisory JSON file.")
     audit.add_argument("--output", type=Path, help="Write JSON report to this path.")
+    audit.add_argument(
+        "--integration-output", type=Path,
+        help="Write an additional normalized CyberSentinel integration JSON report.",
+    )
+    audit.add_argument(
+        "--case-id", help="Optional analyst-assigned case identifier for integration export."
+    )
     audit.add_argument(
         "--max-advisory-age-days",
         type=int,
@@ -59,6 +67,14 @@ def build_parser() -> argparse.ArgumentParser:
 def main() -> int:
     parser = build_parser()
     args = parser.parse_args()
+    if args.command == "audit":
+        if args.case_id and not args.integration_output:
+            parser.error("--case-id requires --integration-output.")
+        protected_paths = {args.manifest.resolve(), args.advisories.resolve()}
+        if args.output:
+            protected_paths.add(args.output.resolve())
+        if args.integration_output and args.integration_output.resolve() in protected_paths:
+            parser.error("--integration-output must differ from the manifest, advisory database, and native report.")
     try:
         if args.command == "cache-advisories":
             result = cache_advisory_database(args.database, args.cache_dir)
@@ -111,6 +127,17 @@ def main() -> int:
             return 2
     else:
         sys.stdout.write(rendered)
+
+    if args.integration_output:
+        integration_payload = to_integration_report(native_payload, case_id=args.case_id)
+        try:
+            args.integration_output.write_text(
+                json.dumps(integration_payload, indent=2, ensure_ascii=False) + "\\n",
+                encoding="utf-8",
+            )
+        except OSError as exc:
+            print(f"Error writing integration report: {exc}", file=sys.stderr)
+            return 2
     return 1 if report.findings else 0
 
 
