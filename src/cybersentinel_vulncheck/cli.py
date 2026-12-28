@@ -74,7 +74,10 @@ def main() -> int:
         if args.output:
             protected_paths.add(args.output.resolve())
         if args.integration_output and args.integration_output.resolve() in protected_paths:
-            parser.error("--integration-output must differ from the manifest, advisory database, and native report.")
+            parser.error(
+                "--integration-output must differ from the manifest, advisory database, "
+                "and native report."
+            )
     try:
         if args.command == "cache-advisories":
             result = cache_advisory_database(args.database, args.cache_dir)
